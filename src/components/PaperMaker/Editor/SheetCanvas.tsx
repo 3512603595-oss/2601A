@@ -872,15 +872,20 @@ function FillBody({
   );
 }
 
-/** 纸张去掉内边距后的可写区域（视口坐标），与 PAPER_INNER 使用同一内容盒 */
+/** 纸张内容区（视口坐标）。.pm-paper-body 的高度 100% 即 .pm-paper 的内容盒，直接用它的矩形，不能再扣一次 padding */
 function contentBoxOf(paper: HTMLElement) {
+  const body = paper.querySelector<HTMLElement>(".pm-paper-body");
+  if (body) {
+    const rect = body.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+  }
   const style = window.getComputedStyle(paper);
-  const bodyRect = paper.querySelector<HTMLElement>(".pm-paper-body")?.getBoundingClientRect() ?? paper.getBoundingClientRect();
+  const rect = paper.getBoundingClientRect();
   return {
-    left: bodyRect.left + (parseFloat(style.paddingLeft) || 0),
-    right: bodyRect.right - (parseFloat(style.paddingRight) || 0),
-    top: bodyRect.top,
-    bottom: bodyRect.bottom - (parseFloat(style.paddingBottom) || 0),
+    left: rect.left + (parseFloat(style.paddingLeft) || 0),
+    right: rect.right - (parseFloat(style.paddingRight) || 0),
+    top: rect.top + (parseFloat(style.paddingTop) || 0),
+    bottom: rect.bottom - (parseFloat(style.paddingBottom) || 0),
   };
 }
 
@@ -1555,11 +1560,13 @@ const SheetCanvas: React.FC<Props> = ({
   const [layout, setLayout] = useState<ReflowLayout>(EMPTY_REFLOW);
   const passRef = useRef(0);
   const sheetRef = useRef(sheet);
+  const seenReserveRef = useRef<Set<string>>(new Set([""]));
 
   useIsoLayoutEffect(() => {
     if (sheetRef.current !== sheet) {
       sheetRef.current = sheet;
       passRef.current = 0;
+      seenReserveRef.current = new Set([""]);
     }
     if (passRef.current >= MAX_REFLOW_PASS) return;
     const papers = Array.from(rootRef.current?.querySelectorAll<HTMLElement>(".pm-paper") ?? []);
@@ -1570,20 +1577,28 @@ const SheetCanvas: React.FC<Props> = ({
     const header = headerEl ? Math.round(headerEl.getBoundingClientRect().height) : null;
     if (header !== null && header !== layout.header) {
       passRef.current += 1;
+      seenReserveRef.current = new Set([""]);
       setLayout({ header, reserve: [] });
       return;
     }
 
-    // 首页可回收多余预留让题目回填；后续页一旦实测溢出，持续保留该页的容量修正，直到不再溢出。
+    // 实测溢出（>1px）缩小该页容量，实测有富余（<-1px）归还容量；约 1px 内视为已收敛
     const reserve = papers.map((paper, i) => {
       const blocks = paper.querySelectorAll<HTMLElement>(".pm-paper-body > *");
       const last = blocks[blocks.length - 1];
       const base = layout.reserve[i] || 0;
-      if (!last) return i === 0 ? 0 : base;
+      if (!last) return 0;
       const over = last.getBoundingClientRect().bottom - contentBoxOf(paper).bottom;
-      return over > 1 ? Math.round(base + over) : i === 0 ? 0 : base;
+      if (over > 1 || (over < -1 && base > 0)) return Math.max(0, Math.round(base + over));
+      return base;
     });
-    if (reserve.length === layout.reserve.length && reserve.every((value, index) => value === layout.reserve[index])) return;
+    const currentSig = layout.reserve.join(",");
+    const nextSig = reserve.join(",");
+    if (nextSig === currentSig) return;
+    // 估算随内容离散跳变时两种排版会来回震荡：停在当前已渲染的状态
+    if (seenReserveRef.current.has(nextSig)) return;
+    seenReserveRef.current.add(currentSig);
+    seenReserveRef.current.add(nextSig);
     passRef.current += 1;
     setLayout({ header, reserve });
   });
