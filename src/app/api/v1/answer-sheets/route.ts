@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiError } from "@/lib/apiResponse";
 import { createNewRecord, getStore, toDetailVO, toSummaryVO } from "@/lib/sheetStore";
 import type { AnswerSheet } from "@/types/api/answerSheet";
 
@@ -42,10 +43,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const body = (await request.json()) as { title?: string; content: AnswerSheet };
-  const record = createNewRecord(body.title || "未命名答题卡", body.content);
-  return NextResponse.json({
-    code: 200,
-    message: "ok",
-    data: toDetailVO(record),
-  });
+  try {
+    const record = createNewRecord(body.title || "未命名答题卡", body.content);
+    return NextResponse.json({
+      code: 200,
+      message: "ok",
+      data: toDetailVO(record),
+    });
+  } catch {
+    return apiError(500, "保存失败，请稍后重试");
+  }
 }

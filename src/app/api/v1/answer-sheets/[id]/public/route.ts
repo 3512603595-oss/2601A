@@ -1,18 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStore, toSummaryVO, updateRecordTime } from "@/lib/sheetStore";
+import { apiError } from "@/lib/apiResponse";
+import { getStore, mutateStore, toSummaryVO, updateRecordTime, type RawSheetRecord } from "@/lib/sheetStore";
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const record = getStore().get(id);
   if (!record || !record.contentJson) {
-    return NextResponse.json({ code: 404, message: "答题卡不存在", data: null }, { status: 404 });
+    return apiError(404, "答题卡不存在");
   }
   const body = (await request.json()) as { isPublic?: boolean };
-  record.contentJson.isPublic = Boolean(body.isPublic);
-  record.updateTime = updateRecordTime();
+  const nextRecord: RawSheetRecord = {
+    ...record,
+    contentJson: { ...record.contentJson, isPublic: Boolean(body.isPublic) },
+    updateTime: updateRecordTime(),
+  };
+  try {
+    mutateStore((store) => store.set(id, nextRecord));
+  } catch {
+    return apiError(500, "保存失败，请稍后重试");
+  }
   return NextResponse.json({
     code: 200,
     message: "ok",
-    data: toSummaryVO(record),
+    data: toSummaryVO(nextRecord),
   });
 }

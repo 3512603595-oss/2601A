@@ -97,19 +97,75 @@ export function toDetailVO(record: RawSheetRecord): AnswerSheetDetailVO {
   };
 }
 
-export function createNewRecord(title: string, content: AnswerSheet): RawSheetRecord {
+function persistStore(): void {
+  const content = Array.from(getStore().values())
+    .map((record) => JSON.stringify(record))
+    .join("\n") + "\n";
+  const tmp = `${DATA_FILE}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  let fd: number | null = null;
+  try {
+    fd = fs.openSync(tmp, "w");
+    fs.writeFileSync(fd, content, "utf-8");
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmp, DATA_FILE);
+  } catch (error) {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        /* ignore */
+      }
+    }
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      /* ignore */
+    }
+    throw error;
+  }
+}
+
+/**
+ * 所有写操作的唯一入口：变更 → 原子写盘；写盘失败回滚内存，保证内存与磁盘一致。
+ * 约定：已在 Map 中的 record 对象不可原地修改，必须构造新对象再 store.set(id, next)。
+ */
+export function mutateStore(mutator: (store: Map<string, RawSheetRecord>) => void): void {
   const store = getStore();
-  const sheetId = randomSheetId();
-  const nextContent: AnswerSheet = { ...content, id: sheetId, title: title || content.title || "未命名答题卡" };
-  const record: RawSheetRecord = {
-    sheetId,
-    version: 0,
-    deleted: 0,
-    contentJson: nextContent,
-    updateTime: nowTimeStr(),
-  };
-  store.set(sheetId, record);
-  return record;
+  const backup = new Map(store);
+  mutator(store);
+  try {
+    persistStore();
+  } catch (error) {
+    store.clear();
+    backup.forEach((value, key) => store.set(key, value));
+    throw error;
+  }
+}
+
+export function createNewRecords(items: Array<{ title: string; content: AnswerSheet }>): RawSheetRecord[] {
+  const created: RawSheetRecord[] = [];
+  mutateStore((store) => {
+    items.forEach(({ title, content }) => {
+      const sheetId = randomSheetId();
+      const nextContent: AnswerSheet = { ...content, id: sheetId, title: title || content.title || "未命名答题卡" };
+      const record: RawSheetRecord = {
+        sheetId,
+        version: 0,
+        deleted: 0,
+        contentJson: nextContent,
+        updateTime: nowTimeStr(),
+      };
+      store.set(sheetId, record);
+      created.push(record);
+    });
+  });
+  return created;
+}
+
+export function createNewRecord(title: string, content: AnswerSheet): RawSheetRecord {
+  return createNewRecords([{ title, content }])[0];
 }
 
 export function updateRecordTime(): string {
