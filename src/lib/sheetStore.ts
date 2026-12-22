@@ -66,7 +66,13 @@ export function getStore(): Map<string, RawSheetRecord> {
   return globalForStore.__sheetStore;
 }
 
-export function toSummaryVO(record: RawSheetRecord): AnswerSheetSummaryVO {
+/** 答题卡归属教师 ID；旧数据缺少 creatorId 时按张老师（1001）处理，与展示字段一致 */
+export function ownerIdOf(record: RawSheetRecord): number {
+  const id = record.contentJson?.creatorId;
+  return typeof id === "number" ? id : 1001;
+}
+
+export function toSummaryVO(record: RawSheetRecord, userId: number): AnswerSheetSummaryVO {
   const content = record.contentJson;
   const createdAt = content?.createdAt || "2026-11-17";
   return {
@@ -75,7 +81,7 @@ export function toSummaryVO(record: RawSheetRecord): AnswerSheetSummaryVO {
     creatorId: content?.creatorId ?? 1001,
     creatorName: content?.creator || "张老师",
     isPublic: Boolean(content?.isPublic),
-    mine: true,
+    mine: ownerIdOf(record) === userId,
     version: record.version ?? 0,
     genStatus: 0,
     genStage: null,
@@ -86,9 +92,9 @@ export function toSummaryVO(record: RawSheetRecord): AnswerSheetSummaryVO {
   };
 }
 
-export function toDetailVO(record: RawSheetRecord): AnswerSheetDetailVO {
+export function toDetailVO(record: RawSheetRecord, userId: number): AnswerSheetDetailVO {
   return {
-    ...toSummaryVO(record),
+    ...toSummaryVO(record, userId),
     content: record.contentJson,
     layout: record.layoutJson ?? null,
     pages: [],

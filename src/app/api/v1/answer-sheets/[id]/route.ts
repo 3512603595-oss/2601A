@@ -1,28 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/apiResponse";
-import { getStore, mutateStore, toDetailVO, updateRecordTime, type RawSheetRecord } from "@/lib/sheetStore";
+import { getRequestUser } from "@/lib/requestUser";
+import { getStore, mutateStore, ownerIdOf, toDetailVO, updateRecordTime, type RawSheetRecord } from "@/lib/sheetStore";
+import { validateSheetContent } from "@/lib/sheetValidation";
 import type { AnswerSheet, AnswerSheetLayout } from "@/types/api/answerSheet";
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
+  const user = getRequestUser(request);
   const record = getStore().get(id);
   if (!record || record.deleted === 1) {
-    return NextResponse.json({ code: 404, message: "答题卡不存在", data: null }, { status: 404 });
+    return apiError(404, "答题卡不存在");
+  }
+  const mine = ownerIdOf(record) === user.userId;
+  if (!mine && !record.contentJson?.isPublic) {
+    return apiError(403, "无权查看该答题卡");
   }
   return NextResponse.json({
     code: 200,
     message: "ok",
-    data: toDetailVO(record),
+    data: toDetailVO(record, user.userId),
   });
 }
 
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
+  const user = getRequestUser(request);
   const record = getStore().get(id);
-  if (!record || record.deleted === 1) {
+  if (!record || record.deleted === 1 || !record.contentJson) {
     return apiError(404, "答题卡不存在");
   }
-  const formData = await request.formData();
+  if (ownerIdOf(record) !== user.userId) {
+    return apiError(403, "无权修改他人的答题卡");
+  }
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return apiError(400, "请求体格式不正确");
+  }
   const baseVersionRaw = formData.get("baseVersion");
   if (typeof baseVersionRaw !== "string" || baseVersionRaw.trim() === "") {
     return apiError(400, "缺少 baseVersion");
@@ -38,11 +54,37 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
     );
   }
 
-  const contentRaw = String(formData.get("content") ?? "");
-  const layoutRaw = String(formData.get("layout") ?? "");
-
-  const content = JSON.parse(contentRaw) as AnswerSheet;
-  const layout = layoutRaw ? (JSON.parse(layoutRaw) as AnswerSheetLayout) : null;
+  const contentRaw = formData.get("content");
+  if (typeof contentRaw !== "string" || contentRaw === "") {
+    return apiError(400, "缺少 content");
+  }
+  let content: AnswerSheet;
+  try {
+    content = JSON.parse(contentRaw) as AnswerSheet;
+  } catch {
+    return apiError(400, "content 不是合法的 JSON");
+  }
+  const layoutRaw = formData.get("layout");
+  let layout: AnswerSheetLayout | null = null;
+  if (typeof layoutRaw === "string" && layoutRaw !== "") {
+    try {
+      layout = JSON.parse(layoutRaw) as AnswerSheetLayout;
+    } catch {
+      return apiError(400, "layout 不是合法的 JSON");
+    }
+  }
+  const invalid = validateSheetContent(content);
+  if (invalid) {
+    return apiError(400, invalid);
+  }
+  // 归属与公开状态以服务端记录为准，防止通过保存请求篡改
+  content = {
+    ...content,
+    id,
+    creator: record.contentJson.creator,
+    creatorId: ownerIdOf(record),
+    isPublic: record.contentJson.isPublic,
+  };
 
   const nextRecord: RawSheetRecord = {
     ...record,
@@ -56,23 +98,27 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
   } catch {
     return apiError(500, "保存失败，请稍后重试");
   }
-
   return NextResponse.json({
     code: 200,
     message: "ok",
-    data: toDetailVO(nextRecord),
+    data: toDetailVO(nextRecord, user.userId),
   });
 }
 
-export async function DELETE(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
+  const user = getRequestUser(request);
   const record = getStore().get(id);
-  if (record) {
-    try {
-      mutateStore((store) => store.set(id, { ...record, deleted: 1 }));
-    } catch {
-      return apiError(500, "保存失败，请稍后重试");
-    }
+  if (!record || record.deleted === 1) {
+    return apiError(404, "答题卡不存在");
+  }
+  if (ownerIdOf(record) !== user.userId) {
+    return apiError(403, "无权删除他人的答题卡");
+  }
+  try {
+    mutateStore((store) => store.set(id, { ...record, deleted: 1 }));
+  } catch {
+    return apiError(500, "保存失败，请稍后重试");
   }
   return NextResponse.json({
     code: 200,

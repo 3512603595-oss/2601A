@@ -1,14 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiError } from "@/lib/apiResponse";
-import { getStore, mutateStore, toSummaryVO, updateRecordTime, type RawSheetRecord } from "@/lib/sheetStore";
+import { getRequestUser } from "@/lib/requestUser";
+import { getStore, mutateStore, ownerIdOf, toSummaryVO, updateRecordTime, type RawSheetRecord } from "@/lib/sheetStore";
+import { isRecord } from "@/lib/sheetValidation";
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
+  const user = getRequestUser(request);
   const record = getStore().get(id);
-  if (!record || !record.contentJson) {
+  if (!record || record.deleted === 1 || !record.contentJson) {
     return apiError(404, "答题卡不存在");
   }
-  const body = (await request.json()) as { isPublic?: boolean };
+  if (ownerIdOf(record) !== user.userId) {
+    return apiError(403, "无权修改他人答题卡的公开状态");
+  }
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError(400, "请求体不是合法的 JSON");
+  }
+  if (!isRecord(body)) {
+    return apiError(400, "请求体格式不正确");
+  }
   const nextRecord: RawSheetRecord = {
     ...record,
     contentJson: { ...record.contentJson, isPublic: Boolean(body.isPublic) },
@@ -22,6 +36,6 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   return NextResponse.json({
     code: 200,
     message: "ok",
-    data: toSummaryVO(nextRecord),
+    data: toSummaryVO(nextRecord, user.userId),
   });
 }
