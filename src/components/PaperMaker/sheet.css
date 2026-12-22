@@ -1,0 +1,1587 @@
+﻿/* 编辑器外框（不含纸张）：浅灰底，与批改模块的灰色层级一致。
+   注意：这里不要设置字体、字号等会被纸张继承的属性，纸张排版和保存坐标都依赖它们 */
+.pm-editor {
+  display: flex;
+  height: 100vh;
+  min-height: 640px;
+  background: #f2f3f5;
+  overflow: hidden;
+}
+
+.pm-canvas-wrap {
+  flex: 1;
+  overflow: auto;
+  padding: 20px 16px 40px;
+}
+
+.pm-sheet {
+  width: max-content;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.pm-sheet-row {
+  /* 合并成整张纸时，页码（.pm-page-num.is-sheet）相对整张纸居中 */
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  width: max-content;
+}
+
+/* 纸张宽度是固定的，容器再窄也不能压缩 */
+.pm-sheet-row > .pm-paper {
+  flex: none;
+}
+
+.pm-sheet.is-merged .pm-sheet-row {
+  background: #fff;
+  box-shadow: 0 0 6px #d0d3d6;
+}
+
+.pm-sheet.is-merged .pm-paper {
+  box-shadow: none;
+}
+
+.pm-sheet.is-merged .pm-paper + .pm-paper {
+  border-left: 1px dashed #c9ccd0;
+}
+
+.pm-paper {
+  background: #fff;
+  position: relative;
+  box-shadow: 0 0 6px #d0d3d6;
+  overflow: hidden;
+  color: #000;
+  box-sizing: border-box;
+}
+
+/* 不裁剪，好让悬浮工具栏落在纸张边距里；溢出由 .pm-paper 统一裁掉 */
+.pm-paper-body {
+  height: 100%;
+}
+
+.pm-paper[data-columns="1"],
+.pm-paper[data-columns="2"] {
+  width: 840px;
+  height: 1188px;
+  padding: 28px 50px 100px;
+}
+
+.pm-paper[data-columns="3"] {
+  width: 560px;
+  height: 1188px;
+  padding: 28px 33px 100px;
+}
+
+/* 三栏时每面第一栏左边距加宽，给最左侧的选择题行定位块（x 28~48）留位，内容从 54px 开始 */
+.pm-paper[data-columns="3"].is-first-col {
+  padding-left: 54px;
+}
+
+/* 行定位块（同步头）：客观题与准考证号填涂行，整张纸最左侧，与左侧角定位点同一竖列（离纸边 28px），避开密封线（x 8~26）；
+   top 由 SheetCanvas 按选项行实际位置计算，高度与 ROW_MARK_H 一致 */
+.pm-row-mark {
+  position: absolute;
+  left: 28px;
+  width: 20px;
+  height: 8px;
+  background: #000;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* 标题与顶部定位块同一行：左右各收进 28px，避开两侧定位块（定位块离纸边 28px、宽 24px） */
+.pm-paper-name {
+  width: calc(100% - 56px);
+  margin: 0 28px;
+  height: 40px;
+  line-height: 38px;
+  font-size: 23px;
+  text-align: center;
+  border: 1px dashed #333;
+  outline: none;
+  color: #333;
+  background: #fff;
+}
+
+.pm-paper-name:focus {
+  border-color: #2b72ff;
+}
+
+/* 卡面标题（富文本）：默认 23px 居中，选中某一行可单独改字号；只读时边框透明，保证编辑/导出高度一致 */
+.pm-title-box {
+  margin: 0 28px;
+  min-height: 40px;
+  padding: 1px 4px;
+  box-sizing: border-box;
+  border: 1px dashed transparent;
+  font-size: 23px;
+  line-height: 1.5;
+  color: #333;
+  text-align: center;
+  background: #fff;
+}
+
+.pm-title-box.is-edit {
+  border-color: #333;
+  cursor: text;
+}
+
+.pm-title-box.is-edit:focus-within {
+  border-color: #2b72ff;
+}
+
+.pm-title-box .pm-rich-shell,
+.pm-title-box .pm-rich {
+  display: block;
+  width: 100%;
+}
+
+.pm-title-box .pm-rich.is-edit {
+  min-height: 1.5em;
+}
+
+/* 考生信息栏：每行字段平分整行宽度，字段名后接下划线，栏宽不同也不会溢出 */
+.pm-info-fields {
+  margin: 14px 0 10px;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+}
+
+.pm-info-line {
+  display: flex;
+  gap: 16px;
+}
+
+.pm-info-line + .pm-info-line {
+  margin-top: 12px;
+}
+
+.pm-info-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.pm-info-blank {
+  flex: 1;
+  min-width: 24px;
+  height: 1em;
+  margin-left: 2px;
+  border-bottom: 1px solid #000;
+}
+
+.pm-header-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.pm-header-table td {
+  border: 1px solid #000;
+  vertical-align: top;
+}
+
+.pm-notice {
+  padding: 8px 10px 6px;
+  line-height: 16px;
+}
+
+.pm-paper[data-columns="3"] .pm-notice {
+  line-height: 14px;
+  padding: 6px 6px 4px;
+}
+
+.pm-notice-title {
+  text-align: center;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.pm-notice-item {
+  margin: 0;
+}
+
+.pm-fill-example {
+  display: flex;
+  /* 三栏时一行放不下正确填涂、缺考、作弊三项，允许换行 */
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+  align-items: center;
+}
+
+.pm-fill-box {
+  display: inline-block;
+  width: 16px;
+  height: 10px;
+  border: 1px solid #000;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.pm-fill-box.filled {
+  background: #000;
+}
+
+.pm-barcode {
+  height: 145px;
+  border: 1px dashed #000;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  margin: 8px;
+  position: relative;
+}
+
+/* 贴条形码区右下角的拖动手柄，悬停时出现 */
+.pm-barcode-resize {
+  display: none;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+  font-size: 14px;
+  color: #8a8a8a;
+  cursor: nwse-resize;
+  user-select: none;
+}
+
+.pm-barcode.is-editable:hover .pm-barcode-resize,
+.pm-barcode.is-resizing .pm-barcode-resize {
+  display: block;
+}
+
+.pm-barcode-resize:hover,
+.pm-barcode.is-resizing .pm-barcode-resize {
+  color: #2b72ff;
+}
+
+.pm-barcode.is-editable:hover,
+.pm-barcode.is-resizing,
+.pm-barcode.is-moving {
+  border-color: #2b72ff;
+}
+
+/* 显示注意事项时可按住本体上下拖动 */
+.pm-barcode.is-movable {
+  cursor: ns-resize;
+  user-select: none;
+}
+
+.pm-ticket {
+  padding: 2px 4px;
+}
+
+/* 手写考号行：表格分格（相邻格共用边线），列宽与涂卡表一致 */
+.pm-ticket-write {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 4px;
+}
+
+.pm-header-table .pm-ticket-write td,
+.pm-ticket-write td {
+  height: 20px;
+  padding: 0;
+  border: 1px solid #000;
+}
+
+/* 准考证号涂卡区：只保留外框，不画单元格内部线 */
+.pm-ticket-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid #000;
+}
+
+/* 涂卡格：闭合方框、数字在框内（不用客观题的 [ ] 括号）；压缩行距，避免涂卡区把页眉撑得过高 */
+.pm-ticket-grid .pm-option {
+  border: 1px solid #000;
+  margin: 2px 3px;
+}
+
+.pm-ticket-grid .pm-option::before,
+.pm-ticket-grid .pm-option::after {
+  content: none;
+}
+
+/* 涂卡表格嵌在 .pm-header-table 的单元格里，那里的 td 边框规则会匹配到这里，必须显式去掉 */
+.pm-header-table .pm-ticket-grid td,
+.pm-ticket-grid td {
+  border: none;
+  vertical-align: middle;
+  text-align: center;
+  font-size: 11px;
+  padding: 0;
+  line-height: 12px;
+}
+
+.pm-option {
+  display: inline-block;
+  width: 18px;
+  height: 11px;
+  line-height: 11px;
+  font-size: 12px;
+  text-align: center;
+  margin: 5px 3px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.pm-option::before {
+  content: "[ ";
+  position: absolute;
+  left: -2px;
+  top: -1px;
+}
+
+.pm-option::after {
+  content: " ]";
+  position: absolute;
+  right: -2px;
+  top: -1px;
+}
+
+/* 每个题块外侧一圈圆角矩形（正式答题卡样式）；纵向占用 = 边框 2 + 内边距 6 + 8，与 SECTION_FRAME 一致 */
+.pm-section {
+  margin-top: 16px;
+  position: relative;
+  border: 1px solid #000;
+  border-radius: 8px;
+  padding: 6px 8px 8px;
+}
+
+.pm-section-body {
+  position: relative;
+}
+
+.pm-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+  border: 1px solid transparent;
+  padding: 1px 2px;
+  white-space: normal;
+  line-height: 1.5;
+}
+
+.pm-section-title:hover,
+.pm-section-title:focus {
+  border-color: #2b72ff;
+}
+
+.pm-obj-box {
+  border: 1px solid #000;
+  overflow: hidden;
+}
+
+.pm-obj-group {
+  float: left;
+  margin: 10px 8px 10px 0;
+}
+
+.pm-obj-item {
+  display: flex;
+  align-items: center;
+}
+
+.pm-obj-item.vertical {
+  display: inline-block;
+  vertical-align: top;
+  margin: 0 4px;
+  text-align: center;
+}
+
+.pm-obj-id {
+  width: 32px;
+  text-align: right;
+  padding-right: 6px;
+  font-size: 12px;
+}
+
+.pm-obj-item.vertical .pm-obj-id {
+  width: auto;
+  display: block;
+  text-align: center;
+  padding-right: 0;
+}
+
+.pm-obj-item.vertical .pm-option {
+  display: block;
+  margin: 8px auto;
+}
+
+.pm-score-bar {
+  display: flex;
+  border: 1px solid #000;
+  border-bottom: 0;
+  font-size: 12px;
+  line-height: 23px;
+  height: 23px;
+}
+
+.pm-score-cell {
+  flex: 1;
+  text-align: center;
+  border-left: 1px solid #000;
+}
+
+.pm-score-cell:first-child {
+  border-left: 0;
+}
+
+.pm-fill-list,
+.pm-solve-list {
+  border: 1px solid #000;
+}
+
+.pm-fill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  padding: 8px 10px;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+
+.pm-fill-q {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: min(100%, max-content);
+  max-width: 100%;
+  position: relative;
+  margin: 4px 12px 4px 0;
+  line-height: 1.6;
+}
+
+.pm-fill-q:last-child {
+  margin-right: 0;
+}
+
+/* 正文有人工换行的填空题：行高 32px（8mm），与 FILL_MULTILINE_LINE_H 一致；老师单独设的行高写在富文本根节点上，优先生效 */
+.pm-fill-q.is-multiline {
+  line-height: 32px;
+}
+
+.pm-fill-q .pm-rich-shell,
+.pm-fill-q .pm-rich {
+  flex: 1 1 auto;
+  min-width: 48px;
+}
+
+.pm-fill-q.is-wide {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 100%;
+  margin-right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.pm-fill-q.is-tools-on {
+  outline: 1px solid #2b72ff;
+  outline-offset: 2px;
+}
+
+.pm-blank {
+  display: inline-block;
+  min-width: 72px;
+  border-bottom: 1px solid #000;
+  margin: 0 6px;
+  height: 16px;
+}
+
+.pm-rich-shell {
+  position: relative;
+  display: inline;
+}
+
+.pm-rich {
+  display: inline;
+  min-width: 24px;
+  outline: none;
+  word-break: break-all;
+  white-space: pre-wrap;
+  cursor: text;
+}
+
+.pm-rich.is-edit {
+  min-height: 18px;
+  min-width: 48px;
+}
+
+.pm-rich.is-edit:empty::before {
+  content: attr(data-placeholder);
+  color: #bbb;
+}
+
+.pm-rich-blank {
+  display: inline-block;
+  border-bottom: 1px solid #000;
+  height: 16px;
+  vertical-align: bottom;
+  position: relative;
+  margin: 0 6px;
+  min-width: 24px;
+  cursor: text;
+}
+
+.pm-rich-blank-handle {
+  position: absolute;
+  right: -3px;
+  top: 0;
+  width: 7px;
+  height: 100%;
+  cursor: ew-resize;
+}
+
+.pm-rich-blank.is-selected,
+.pm-rich-block.is-selected .pm-rich-text,
+.pm-rich-image.is-selected {
+  outline: 1px dashed #2b72ff;
+}
+
+.pm-rich-image {
+  display: inline-block;
+  position: relative;
+  vertical-align: middle;
+  max-width: 100%;
+  box-sizing: content-box;
+}
+
+.pm-rich-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.pm-rich-image.is-selected {
+  outline: 1px solid #2b72ff;
+}
+
+.pm-rich-image-handle {
+  display: none;
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: #fff;
+  border: 1px solid #2b72ff;
+  box-sizing: border-box;
+  z-index: 3;
+}
+
+.pm-rich-image.is-selected .pm-rich-image-handle,
+.pm-rich-image:hover .pm-rich-image-handle {
+  display: block;
+}
+
+.pm-rich-image-handle.is-nw {
+  left: -5px;
+  top: -5px;
+  cursor: nwse-resize;
+}
+
+.pm-rich-image-handle.is-ne {
+  right: -5px;
+  top: -5px;
+  cursor: nesw-resize;
+}
+
+.pm-rich-image-handle.is-sw {
+  left: -5px;
+  bottom: -5px;
+  cursor: nesw-resize;
+}
+
+.pm-rich-image-handle.is-se {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+}
+
+.pm-rich-del {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 14px;
+  height: 14px;
+  line-height: 14px;
+  text-align: center;
+  font-size: 10px;
+  color: #fff;
+  background: #ff4d4f;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.pm-rich-toolbar {
+  position: fixed;
+  z-index: 1100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 4px;
+  box-sizing: border-box;
+  background: #f7f7f7;
+  border: 1px solid #d4d4d4;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  overflow: visible;
+}
+
+.pm-rich-toolbar .ant-popover {
+  z-index: 1101;
+}
+
+.pm-fmt-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #555;
+  cursor: pointer;
+  line-height: 24px;
+  text-align: center;
+}
+
+.pm-fmt-btn:hover,
+.pm-fmt-btn.is-on {
+  color: #2b72ff;
+  background: #e8f1ff;
+}
+
+.pm-fmt-xy {
+  font-size: 12px;
+  font-style: italic;
+}
+
+.pm-fmt-menu {
+  position: relative;
+  width: 68px;
+}
+
+.pm-fmt-menu.is-lh {
+  width: 62px;
+}
+
+.pm-fmt-menu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid #d9d9d9;
+  background: #fff;
+  color: #333;
+  font-size: 12px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.pm-fmt-menu.is-open .pm-fmt-menu-btn {
+  border-color: #2b72ff;
+}
+
+.pm-fmt-menu-caret {
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 4px solid #888;
+}
+
+.pm-fmt-menu-list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  padding: 4px 0;
+  background: #fff;
+  border: 1px solid #d9d9d9;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.pm-fmt-menu-item {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #333;
+  font-size: 12px;
+  line-height: 24px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm-fmt-menu-item:hover,
+.pm-fmt-menu-item.is-on {
+  color: #2b72ff;
+  background: #e8f1ff;
+}
+
+.pm-spechars {
+  width: 280px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.pm-spechars-title {
+  margin: 4px 0;
+  color: #888;
+  font-size: 12px;
+}
+
+.pm-spechars-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.pm-spechars-item {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #eee;
+  background: #fff;
+  cursor: pointer;
+}
+
+.pm-spechars-item:hover {
+  border-color: #2b72ff;
+  color: #2b72ff;
+}
+
+.pm-formula-tpl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pm-formula-chip {
+  padding: 2px 8px;
+  border: 1px solid #d9d9d9;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pm-formula-chip:hover {
+  border-color: #2b72ff;
+  color: #2b72ff;
+}
+
+.pm-formula-tip {
+  margin-top: 8px;
+  color: #888;
+  font-size: 12px;
+}
+
+.pm-rich-formula {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 4px;
+  cursor: pointer;
+}
+
+.pm-rich-formula.is-selected {
+  outline: 1px dashed #2b72ff;
+}
+
+.pm-en-box.is-tools-on {
+  outline: 1px solid #2b72ff;
+  outline-offset: 1px;
+}
+
+.pm-rich-lead {
+  display: block;
+  margin: 4px 0 8px;
+  line-height: 1.5;
+}
+
+.pm-rich-lead .pm-rich {
+  display: block;
+  width: 100%;
+}
+
+.pm-rich-lead .pm-rich.is-edit {
+  min-height: 36px;
+}
+
+/* 高度由分页算出来后内联给上，box-sizing 保证渲染高度和分页算的完全一致 */
+.pm-solve-item {
+  border-bottom: 1px solid #000;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.pm-solve-item:last-child,
+/* 被切开跨页的那一截，底边由纸张页脚断开，不画线 */
+.pm-solve-item.is-cut {
+  border-bottom: 0;
+}
+
+/* 只露出本页该显示的那一截，其余部分用负 margin 顶上去藏起来 */
+.pm-solve-clip {
+  height: 100%;
+  overflow: hidden;
+}
+
+.pm-solve-inner {
+  padding: 8px 10px;
+  position: relative;
+  box-sizing: border-box;
+}
+
+/* 有横线时题号浮在左边，题干接在题号同一行，横线紧跟在题号下面（不再隔一整块题干输入区） */
+.pm-solve-inner.has-lines .pm-solve-title {
+  float: left;
+  margin-right: 4px;
+  line-height: 1.5;
+}
+
+.pm-solve-inner.has-lines .pm-rich-lead {
+  margin: 0;
+}
+
+.pm-solve-inner.has-lines .pm-rich-lead .pm-rich.is-edit {
+  min-height: 1.5em;
+}
+
+.pm-solve-inner.has-lines .pm-solve-lines {
+  clear: both;
+}
+
+.pm-solve-lines .pm-line {
+  border-bottom: 1px solid #bbb;
+  height: 28px;
+}
+
+.pm-cn-box {
+  border: 1px solid #000;
+  padding: 5px 5px 7px;
+  overflow: hidden;
+}
+
+/* 每行格子自成一个闭合的框，行之间留出空档，形成行与行的分隔线 */
+.pm-cell-row {
+  display: flex;
+  border: 1px solid #000;
+}
+
+.pm-cell-row + .pm-cell-row {
+  margin-top: 6px;
+}
+
+.pm-cell {
+  flex: 1;
+  height: 32px;
+  position: relative;
+  border-left: 1px solid #000;
+}
+
+.pm-cell:first-child {
+  border-left: 0;
+}
+
+/* 字数标记落在行间空档里，不占方格 */
+.pm-cell-mark {
+  position: absolute;
+  bottom: -7px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  text-align: center;
+  font-size: 7px;
+  line-height: 6px;
+}
+
+.pm-en-box {
+  border: 1px solid #000;
+  padding: 8px 12px;
+  position: relative;
+}
+
+.pm-en-write {
+  position: relative;
+  height: calc(var(--en-rows, 1) * 28px);
+  overflow: hidden;
+}
+
+.pm-en-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.pm-en-line {
+  border-bottom: 1px solid #000;
+  height: 28px;
+  box-sizing: border-box;
+}
+
+.pm-en-write .pm-rich-shell,
+.pm-en-write .pm-rich {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  line-height: 28px !important;
+  background: transparent;
+}
+
+.pm-en-write .pm-rich.is-edit {
+  min-height: 100%;
+}
+
+.pm-en-write .pm-rich.is-edit:empty::before {
+  line-height: 28px !important;
+}
+
+.pm-en-write .pm-rich * {
+  line-height: 28px !important;
+}
+
+.pm-filling {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.pm-filling span {
+  border: 1px solid #000;
+  width: 24px;
+  line-height: 12px;
+  text-align: center;
+  font-size: 10px;
+}
+
+.pm-paper-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 88px;
+  background: #fff;
+  z-index: 8;
+  pointer-events: none;
+}
+
+/* 非首栏开头留白：内容从顶部定位块（28–52px）下方开始，与 BODY_TOP_CLEAR 一致 */
+.pm-top-clear {
+  height: 32px;
+}
+
+/* 整张纸底部正中的页码：压在各栏页脚白块（z-index 8）上，不需要自己的白底 */
+.pm-page-num.is-sheet {
+  background: transparent;
+}
+
+.pm-page-num {
+  position: absolute;
+  bottom: 33px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #555;
+  z-index: 9;
+  background: #fff;
+}
+
+/*
+ * 定位点：每张物理纸四角各一个 24px（约 6mm）实心黑方块，距纸边 28px；
+ * 上沿与内容区上沿（28px）平齐：首栏标题左右收进避开它，其他栏开头留 32px（.pm-top-clear）；
+ * 下面落在下内边距（100px）里。不压密封线（x 8~26）和页码（底部居中）。
+ * 页脚白块 z-index 是 8，这里要盖在它上面。
+ */
+.pm-anchor {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: #000;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.pm-anchor.is-tl {
+  top: 28px;
+  left: 28px;
+}
+
+.pm-anchor.is-tr {
+  top: 28px;
+  right: 28px;
+}
+
+.pm-anchor.is-bl {
+  bottom: 28px;
+  left: 28px;
+}
+
+.pm-anchor.is-br {
+  bottom: 28px;
+  right: 28px;
+}
+
+/* 二维码：每张物理纸右下角，在右下定位点左侧，落在页脚留白（底部 88px）里，不占内容区 */
+.pm-qr {
+  position: absolute;
+  bottom: 14px;
+  right: 64px;
+  width: 72px;
+  height: 72px;
+  background: #fff;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.pm-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.pm-seal {
+  position: absolute;
+  left: 8px;
+  top: 28px;
+  bottom: 100px;
+  width: 18px;
+  border-right: 1px dashed #000;
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  letter-spacing: 8px;
+  color: #333;
+  text-align: center;
+}
+
+/* 小题工具栏悬浮在答题框右侧外部，落在纸张边距里，不占内容宽度 */
+.pm-item-tools {
+  display: none;
+  position: absolute;
+  top: -1px;
+  right: -30px;
+  width: 28px;
+  background: #eee;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.18);
+  z-index: 40;
+  pointer-events: auto;
+}
+
+/* 大题工具栏：解答题仍贴在标题行，其余题型贴在答题框右侧 */
+.pm-section-tools {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 26px;
+  background: #eee;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.18);
+  z-index: 39;
+  pointer-events: auto;
+}
+
+.pm-section.is-tools-on .pm-section-tools {
+  display: flex;
+}
+
+.pm-section-tools .pm-tool {
+  height: 26px;
+  line-height: 26px;
+  border-top: 0;
+  border-left: 1px solid #ccc;
+}
+
+.pm-section-tools .pm-tool:first-child {
+  border-left: 0;
+}
+
+.pm-section.is-box-tools .pm-section-tools {
+  top: 0;
+  right: -30px;
+  width: 28px;
+  height: auto;
+  flex-direction: column;
+}
+
+.pm-section.is-box-tools.is-tools-on .pm-section-tools {
+  display: block;
+}
+
+.pm-section.is-box-tools .pm-section-tools .pm-tool {
+  border-left: 0;
+  border-top: 1px solid #ccc;
+}
+
+.pm-section.is-box-tools .pm-section-tools .pm-tool:first-child {
+  border-top: 0;
+}
+
+/* 选做小题栏在框右侧时，悬停小题就先收起大题栏，避免两列叠在同一条边距里 */
+.pm-section.is-box-tools.is-optional:has(.pm-solve-item.is-tools-on) .pm-section-tools {
+  display: none;
+}
+
+.pm-solve-item.is-tools-on .pm-item-tools {
+  display: block;
+}
+
+/* 拖拽手柄在答题框内的右下角 */
+.pm-item-resize {
+  display: none;
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+  color: #8a8a8a;
+  cursor: ns-resize;
+  z-index: 41;
+  user-select: none;
+}
+
+.pm-solve-item.is-tools-on .pm-item-resize {
+  display: block;
+}
+
+.pm-item-resize:hover,
+.pm-solve-item.is-resizing .pm-item-resize {
+  color: #2b72ff;
+}
+
+.pm-solve-item.is-tools-on,
+.pm-solve-item.is-resizing {
+  outline: 1px solid #2b72ff;
+  outline-offset: -1px;
+}
+
+/* 拖动中预测分页结果：盖在纸面上提示这块内容会换页 */
+.pm-cross-mask {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  background: rgba(120, 202, 194, 0.55);
+}
+
+.pm-cross-mask.is-back {
+  background: rgba(120, 202, 194, 0.35);
+}
+
+.pm-cross-tip {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  padding: 2px 8px;
+  background: #fff;
+  border: 1px dashed #f5222d;
+  border-radius: 3px;
+  color: #f5222d;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.pm-cross-mask.is-back .pm-cross-tip {
+  top: 4px;
+  bottom: auto;
+}
+
+.pm-tool {
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+  color: #8a8a8a;
+  border-top: 1px solid #ccc;
+}
+
+.pm-tool:first-child {
+  border-top: 0;
+}
+
+.pm-tool:hover {
+  color: #2b72ff;
+}
+
+.pm-tool.danger:hover {
+  color: #ff4d4f;
+}
+
+.pm-tool.active {
+  color: #ff4d4f;
+}
+
+/* 右侧设置面板：配色、字号向批改模块看齐（主色 #165DFF、正文 #1F1F1F、次要 #626269/#999999、描边 #EFEFEF） */
+.pm-side {
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-left: 1px solid #efefef;
+  overflow-y: auto;
+  font-size: 13px;
+  color: #1f1f1f;
+}
+
+.pm-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #efefef;
+}
+
+/* 「← 返回列表」：与批改模块面包屑「← 批改工作台」同款 */
+.pm-side-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #999;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.pm-side-back:hover {
+  color: #165dff;
+}
+
+.pm-side-id {
+  min-width: 0;
+  font-size: 12px;
+  color: #999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-side-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 8px;
+  border-top: 1px solid #f2f3f5;
+  color: #1f1f1f;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.pm-side-head + .pm-side-title {
+  border-top: 0;
+}
+
+.pm-side-body {
+  padding: 0 20px 16px;
+}
+
+.pm-score-total {
+  font-size: 14px;
+  color: #1f1f1f;
+}
+
+.pm-score-total b {
+  font-size: 18px;
+  color: #165dff;
+  margin: 0 2px;
+}
+
+.pm-score-count {
+  margin-left: 12px;
+  color: #999;
+  font-size: 13px;
+}
+
+.pm-score-diff {
+  margin-top: 8px;
+  margin-inline-end: 0;
+  white-space: normal;
+}
+
+.pm-side-link {
+  font-size: 13px;
+  font-weight: 400;
+  color: #165dff;
+  cursor: pointer;
+}
+
+.pm-side-link:hover {
+  opacity: 0.8;
+}
+
+.pm-side-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #999;
+}
+
+.pm-side-body.pm-warn {
+  margin: 0 20px 16px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #d46b08;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.pm-col-list {
+  display: flex;
+  gap: 8px;
+}
+
+.pm-col-item {
+  width: 80px;
+  padding: 8px 0 6px;
+  text-align: center;
+  cursor: pointer;
+  border: 1px solid #efefef;
+  border-radius: 8px;
+  color: #626269;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.pm-col-item:hover {
+  border-color: #165dff;
+}
+
+.pm-col-item.active {
+  border-color: #165dff;
+  background: #165dff0d;
+  color: #165dff;
+  font-weight: 500;
+}
+
+.pm-col-item.is-disabled {
+  cursor: not-allowed;
+}
+
+.pm-col-item.is-disabled:not(.active):hover {
+  border-color: #efefef;
+}
+
+.pm-col-thumb {
+  width: 48px;
+  height: 64px;
+  margin: 0 auto 4px;
+  border: 1px solid #dcdfe6;
+  border-radius: 2px;
+  background: #fff;
+  position: relative;
+}
+
+.pm-col-item.active .pm-col-thumb {
+  border-color: #165dff;
+}
+
+.pm-col-thumb span {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  background: #e8f3ff;
+  border: 1px solid #94bfff;
+}
+
+.pm-setup-row {
+  display: flex;
+  align-items: center;
+  padding: 4px 0;
+}
+
+.pm-setup-label {
+  width: 80px;
+  flex: none;
+  text-align: right;
+  padding-right: 12px;
+  color: #626269;
+}
+
+.pm-add-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pm-add-btn.ant-btn {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 0;
+  text-align: center;
+}
+
+/* 底部操作栏：始终贴在面板底部 */
+.pm-side-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid #efefef;
+  background: #fff;
+}
+
+/* 直接子元素可能是按钮，也可能是 Tooltip 给禁用按钮包的一层 span */
+.pm-side-actions > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-side-actions .ant-btn {
+  width: 100%;
+}
+
+.pm-preview-root {
+  max-height: none;
+  overflow: visible;
+}
+
+.pm-preview-root .pm-paper {
+  box-shadow: 1px 1px 5px rgba(0, 0, 0, 0.25);
+}
+
+.pm-preview-modal .ant-modal-content {
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.pm-preview-modal .ant-modal-body {
+  overflow: auto !important;
+  flex: 1;
+  max-height: calc(86vh - 56px);
+}
+
+@page {
+  margin: 0;
+}
+
+/* 导出用的合并画布：移到视口外但保持正常绘制，html2canvas 才能截到内容 */
+.pm-print-sheet {
+  position: fixed;
+  top: 0;
+  left: -12000px;
+  z-index: -1;
+}
+
+.pm-print-sheet .pm-sheet-row {
+  box-shadow: none;
+}
+
+/* 栏与栏之间的虚线只是预览时的辅助线，导出和打印都不要 */
+.pm-print-sheet .pm-sheet.is-merged .pm-paper + .pm-paper {
+  border-left: 0;
+}
+
+.pm-sheet.is-readonly .pm-rich-blank-handle,
+.pm-sheet.is-readonly .pm-rich-image-handle,
+.pm-sheet.is-readonly .pm-rich-del,
+.pm-sheet.is-readonly .pm-rich-toolbar,
+.pm-print-sheet .pm-rich-blank-handle,
+.pm-print-sheet .pm-rich-image-handle,
+.pm-print-sheet .pm-rich-del,
+.pm-print-sheet .pm-rich-toolbar,
+.pm-print-sheet .pm-rich.is-edit:empty::before {
+  display: none !important;
+}
+
+@media print {
+  .pm-side,
+  .pm-canvas-wrap,
+  .pm-section-tools,
+  .pm-item-tools,
+  .pm-item-resize,
+  .pm-cross-mask,
+  .pm-rich-blank-handle,
+  .pm-rich-image-handle,
+  .pm-rich-del,
+  .pm-rich-toolbar,
+  .ant-modal-root,
+  .ant-modal-mask {
+    display: none !important;
+  }
+
+  .pm-editor {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+
+  /* 用浏览器打印时把它放回正常文档流 */
+  .pm-print-sheet {
+    position: static;
+    left: auto;
+    z-index: auto;
+  }
+
+  .pm-print-sheet .pm-sheet {
+    display: block;
+    width: auto;
+    margin: 0;
+    gap: 0;
+  }
+
+  /* 一行就是一张实际纸；画布按 101.6dpi 排版，缩到 96dpi 才对得上 A4/A3 尺寸 */
+  .pm-print-sheet .pm-sheet-row {
+    display: flex;
+    zoom: 0.9449;
+    background: #fff;
+    box-shadow: none;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .pm-print-sheet .pm-sheet-row:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .pm-print-sheet .pm-paper {
+    box-shadow: none;
+    margin: 0;
+  }
+}
