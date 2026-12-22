@@ -85,7 +85,8 @@ const ScoreSummaryModal: React.FC<Props> = ({ open, sheet, readonly, onClose, on
   const total = sheetTotalScore(sheet);
   const objective = rows.filter((r) => r.section.type === "objective");
   const subjective = rows.filter((r) => r.section.type !== "objective");
-  const sum = (list: Row[], pick: (r: Row) => number) => list.reduce((s, r) => s + pick(r), 0);
+  const sum = (list: Row[], pick: (r: Row) => number) =>
+    list.reduce((s, r) => s + Math.round(pick(r) * 100), 0) / 100;
   const target = sheet.settings.targetScore;
   const diff = targetDiffText(total, target);
 

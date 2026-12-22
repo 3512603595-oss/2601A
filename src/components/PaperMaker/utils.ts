@@ -79,22 +79,33 @@ export function sectionQuestionIds(section: SheetSection): number[] {
   return ids;
 }
 
-export function sectionScore(section: SheetSection): number {
-  if (section.essay) return Number(section.essay.score) || 0;
-  const raw = (section.stages ?? []).reduce((sum, stage) => {
+const SCORE_SCALE = 100;
+
+function toScoreUnits(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n * SCORE_SCALE) : 0;
+}
+
+function sectionScoreUnits(section: SheetSection): number {
+  if (section.essay) return toScoreUnits(section.essay.score);
+  const rawUnits = (section.stages ?? []).reduce((sum, stage) => {
     const count = expandStageIds(stage.tmStart, stage.tmEnd).length;
-    return sum + count * (parseInt(String(stage.score), 10) || 0);
+    return sum + count * toScoreUnits(stage.score);
   }, 0);
-  if (section.type !== "optional") return raw;
+  if (section.type !== "optional") return rawUnits;
   const ids = sectionQuestionIds(section);
   if (!ids.length) return 0;
   const first = section.stages?.find(isOptionalStage);
   const pick = Math.max(1, Math.min(ids.length, parseSelectRule(first?.selectRule).pick || 1));
-  return (raw / ids.length) * pick;
+  return Math.round((rawUnits * pick) / ids.length);
+}
+
+export function sectionScore(section: SheetSection): number {
+  return sectionScoreUnits(section) / SCORE_SCALE;
 }
 
 export function sheetTotalScore(sheet: AnswerSheet): number {
-  return sheet.sections.reduce((sum, section) => sum + sectionScore(section), 0);
+  return sheet.sections.reduce((sum, section) => sum + sectionScoreUnits(section), 0) / SCORE_SCALE;
 }
 
 export function usedQuestionIds(sheet: AnswerSheet, excludeSectionId?: string): Set<number> {

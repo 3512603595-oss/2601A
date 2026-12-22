@@ -89,12 +89,12 @@ export function toSummaryVO(record: RawSheetRecord): AnswerSheetSummaryVO {
 export function toDetailVO(record: RawSheetRecord): AnswerSheetDetailVO {
   return {
     ...toSummaryVO(record),
-    contentJson: record.contentJson,
+    content: record.contentJson,
     layout: record.layoutJson ?? null,
     pages: [],
     genWarnings: [],
     bindings: [],
-  } as unknown as AnswerSheetDetailVO;
+  };
 }
 
 export function createNewRecord(title: string, content: AnswerSheet): RawSheetRecord {

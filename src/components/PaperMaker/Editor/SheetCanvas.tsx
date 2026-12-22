@@ -35,6 +35,7 @@ import {
   resolveQuestionBlocks,
   sectionQuestionIds,
   sectionScore,
+  sheetTotalScore,
   trimScore,
 } from "../utils";
 import QuestionRichContent, { RichInsertTools, activateRichEditor } from "./QuestionRichContent";
@@ -1720,7 +1721,7 @@ const SheetCanvas: React.FC<Props> = ({
 };
 
 export const sheetMeta = (sheet: AnswerSheet) => ({
-  totalScore: sheet.sections.reduce((s, sec) => s + sectionScore(sec), 0),
+  totalScore: sheetTotalScore(sheet),
   questionCount: sheet.sections.reduce((s, sec) => s + sectionQuestionIds(sec).length, 0),
 });
 

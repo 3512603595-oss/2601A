@@ -118,12 +118,10 @@ export async function importSheetsFromJson(text: string, meta?: { creator?: stri
 
 // ==================== 旧版本地数据（fd_paper_maker_sheets）====================
 
-export const INITIAL_LEGACY_COUNT = (() => {
-  const raw = window.localStorage.getItem(STORAGE_KEY);
-  if (!raw) return 0;
-  const parsed = JSON.parse(raw);
-  return Array.isArray(parsed) ? parsed.length : 0;
-})();
+/** 旧版 localStorage 里保存的答题卡数量；服务端渲染时返回 0 */
+export function countLegacySheets(): number {
+  return readLegacySheets().length;
+}
 
 export function readLegacySheets(): AnswerSheet[] {
   if (typeof window === "undefined") return [];

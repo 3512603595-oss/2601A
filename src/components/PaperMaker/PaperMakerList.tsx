@@ -14,15 +14,14 @@ import { AI_CORRECT_BASE_PATH, PAPER_MAKER_EDITOR_PATH } from "@/components/Corr
 import type { AnswerSheetGenerationVO, AnswerSheetScope, AnswerSheetSummaryVO } from "@/types/api/answerSheet";
 import { genStageLabel } from "./constants";
 import {
-  INITIAL_LEGACY_COUNT,
   clearLegacySheets,
   cloneSheet,
+  countLegacySheets,
   createSheet,
   deleteSheet,
   importLegacySheets,
   importSheetsFromJson,
   listSheets,
-  readLegacySheets,
   retryGeneration,
   togglePublic,
 } from "./storage";
@@ -85,7 +84,7 @@ const PaperMakerListInner: React.FC = () => {
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [generateOpen, setGenerateOpen] = useState(false);
-  const [legacyCount, setLegacyCount] = useState(INITIAL_LEGACY_COUNT);
+  const [legacyCount, setLegacyCount] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const requestSeq = useRef(0);
 
@@ -93,7 +92,7 @@ const PaperMakerListInner: React.FC = () => {
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
 
   useEffect(() => {
-    if (ENABLE_JSON_IMPORT) setLegacyCount(readLegacySheets().length);
+    setLegacyCount(countLegacySheets());
   }, []);
 
   // 关键词输入防抖
