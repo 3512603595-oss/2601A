@@ -26,11 +26,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const user = getRequestUser(request);
-  const record = getStore().get(id);
-  if (!record || record.deleted === 1 || !record.contentJson) {
+  const initial = getStore().get(id);
+  if (!initial || initial.deleted === 1 || !initial.contentJson) {
     return apiError(404, "答题卡不存在");
   }
-  if (ownerIdOf(record) !== user.userId) {
+  if (ownerIdOf(initial) !== user.userId) {
     return apiError(403, "无权修改他人的答题卡");
   }
   let formData: FormData;
@@ -38,6 +38,14 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
     formData = await request.formData();
   } catch {
     return apiError(400, "请求体格式不正确");
+  }
+  // 所有 await 结束后重新读取最新记录，后续校验与写入在同一个同步段内完成，避免并发竞态
+  const record = getStore().get(id);
+  if (!record || record.deleted === 1 || !record.contentJson) {
+    return apiError(404, "答题卡不存在");
+  }
+  if (ownerIdOf(record) !== user.userId) {
+    return apiError(403, "无权修改他人的答题卡");
   }
   const baseVersionRaw = formData.get("baseVersion");
   if (typeof baseVersionRaw !== "string" || baseVersionRaw.trim() === "") {

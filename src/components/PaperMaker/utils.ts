@@ -65,8 +65,12 @@ export function keepNumber(value: number | string | null | undefined, current: n
 export function expandStageIds(tmStart: number, tmEnd: number): number[] {
   const start = Math.min(tmStart, tmEnd);
   const end = Math.max(tmStart, tmEnd);
+  // 历史脏数据里的超大 / 非法题号不能让前端陷入死循环
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end - start + 1 > 10000) {
+    return [];
+  }
   const ids: number[] = [];
-  for (let i = start; i <= end; i += 1) ids.push(i);
+  for (let i = 0; i < end - start + 1; i += 1) ids.push(start + i);
   return ids;
 }
 

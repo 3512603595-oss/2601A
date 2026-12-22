@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   let list = records.map((item) => toSummaryVO(item, user.userId));
 
   if (keyword) {
-    list = list.filter((item) => item.title.toLowerCase().includes(keyword.toLowerCase()));
+    list = list.filter((item) => typeof item.title === "string" && item.title.toLowerCase().includes(keyword.toLowerCase()));
   }
 
   const total = list.length;

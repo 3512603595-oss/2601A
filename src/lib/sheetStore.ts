@@ -77,7 +77,7 @@ export function toSummaryVO(record: RawSheetRecord, userId: number): AnswerSheet
   const createdAt = content?.createdAt || "2026-11-17";
   return {
     id: record.sheetId,
-    title: content?.title || "未命名答题卡",
+    title: typeof content?.title === "string" && content.title ? content.title : "未命名答题卡",
     creatorId: content?.creatorId ?? 1001,
     creatorName: content?.creator || "张老师",
     isPublic: Boolean(content?.isPublic),
@@ -155,7 +155,11 @@ export function createNewRecords(items: Array<{ title: string; content: AnswerSh
   mutateStore((store) => {
     items.forEach(({ title, content }) => {
       const sheetId = randomSheetId();
-      const nextContent: AnswerSheet = { ...content, id: sheetId, title: title || content.title || "未命名答题卡" };
+      const safeTitle =
+        (typeof title === "string" && title) ||
+        (typeof content.title === "string" && content.title) ||
+        "未命名答题卡";
+      const nextContent: AnswerSheet = { ...content, id: sheetId, title: safeTitle };
       const record: RawSheetRecord = {
         sheetId,
         version: 0,

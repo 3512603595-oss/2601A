@@ -7,11 +7,11 @@ import { isRecord } from "@/lib/sheetValidation";
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const user = getRequestUser(request);
-  const record = getStore().get(id);
-  if (!record || record.deleted === 1 || !record.contentJson) {
+  const initial = getStore().get(id);
+  if (!initial || initial.deleted === 1 || !initial.contentJson) {
     return apiError(404, "答题卡不存在");
   }
-  if (ownerIdOf(record) !== user.userId) {
+  if (ownerIdOf(initial) !== user.userId) {
     return apiError(403, "无权修改他人答题卡的公开状态");
   }
   let body: unknown;
@@ -22,6 +22,14 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }
   if (!isRecord(body)) {
     return apiError(400, "请求体格式不正确");
+  }
+  // await 之后重读最新记录，避免用旧快照覆盖并发 PUT 的结果
+  const record = getStore().get(id);
+  if (!record || record.deleted === 1 || !record.contentJson) {
+    return apiError(404, "答题卡不存在");
+  }
+  if (ownerIdOf(record) !== user.userId) {
+    return apiError(403, "无权修改他人答题卡的公开状态");
   }
   const nextRecord: RawSheetRecord = {
     ...record,
